@@ -1,0 +1,200 @@
+_schema-version: 3.3.0
+ID: salesordercapm
+description: A simple CAP project.
+version: 1.0.0
+modules:
+  - name: salesordercapm-srv
+    type: nodejs
+    path: gen/srv
+    requires:
+      - name: salesordercapm-db
+      - name: salesordercapm-destination-service
+    provides:
+      - name: srv-api
+        properties:
+          srv-url: ${default-url}
+    parameters:
+      buildpack: nodejs_buildpack
+      instances: 1
+    build-parameters:
+      builder: npm-ci
+  - name: salesordercapm-db-deployer
+    type: hdb
+    path: gen/db
+    requires:
+      - name: salesordercapm-db
+    parameters:
+      buildpack: nodejs_buildpack
+  - name: salesordercapm
+    type: approuter.nodejs
+    path: app/router
+    requires:
+      - name: srv-api
+        group: destinations
+        properties:
+          forwardAuthToken: true
+          name: srv-api
+          url: ~{srv-url}
+      - name: salesordercapm-html5-runtime
+      - name: salesordercapm-destination-service
+        group: destinations
+        properties:
+          forwardAuthToken: false
+          name: ui5
+          url: https://ui5.sap.com
+    provides:
+      - name: app-api
+        properties:
+          app-protocol: ${protocol}
+          app-uri: ${default-uri}
+    parameters:
+      disk-quota: 256M
+      keep-existing-routes: true
+      memory: 256M
+  - name: salesordercapm-app-deployer
+    type: com.sap.application.content
+    path: gen
+    requires:
+      - name: salesordercapm
+      - name: srv-api
+      - name: salesordercapm-html5-repo-host
+        parameters:
+          config:
+            HTML5Runtime_enabled: true
+          content-target: true
+    parameters:
+      config:
+        HTML5Runtime_enabled: true
+        init_data:
+          instance:
+            destinations:
+              - Authentication: NoAuthentication
+                HTML5.DynamicDestination: true
+                HTML5.ForwardAuthToken: true
+                Name: srv-api
+                ProxyType: Internet
+                Type: HTTP
+                URL: ~{srv-api/srv-url}
+              - Authentication: NoAuthentication
+                Name: ui5
+                ProxyType: Internet
+                Type: HTTP
+                URL: https://ui5.sap.com
+            existing_destinations_policy: update
+    build-parameters:
+      build-result: app/
+      requires:
+        - artifacts:
+            - socapm.zip
+          name: salesordercapmsocapm
+          target-path: app/
+        - artifacts:
+            - sotestsocapm.zip
+          name: sotestsocapm
+          target-path: app/
+  - name: salesordercapmsocapm
+    type: html5
+    path: app/socapm
+    build-parameters:
+      build-result: dist
+      builder: custom
+      commands:
+        - npm install
+        - npm run build:cf
+      supported-platforms:
+        []
+  - name: sotestsocapm
+    type: html5
+    path: app/socapm
+    build-parameters:
+      build-result: dist
+      builder: custom
+      commands:
+        - npm install
+        - npm run build:cf
+        - npm ci
+        - npm run build
+      supported-platforms:
+        []
+
+  - name: salesordercapm-destinations
+    type: com.sap.application.content
+    requires:
+      - name: salesordercapm
+        parameters:
+          service-key:
+            name: salesordercapm-auth-key
+      - name: salesordercapm-html5-repo-host
+        parameters:
+          service-key:
+            name: salesordercapm-html5-repo-host-key
+      - name: srv-api
+      - name: salesordercapm
+        parameters:
+          content-target: true
+    build-parameters:
+      no-source: true
+    parameters:
+      content:
+        instance:
+          existing_destinations_policy: update
+          destinations:
+            - Name: salesordercapm-html5-repository
+              ServiceInstanceName: salesordercapm-html5-repo-host
+              ServiceKeyName: salesordercapm-html5-repo-host-key
+              sap.cloud.service: salesordercapm.service
+            - Name: salesordercapm-auth
+              Authentication: OAuth2UserTokenExchange
+              ServiceInstanceName: salesordercapm-auth
+              ServiceKeyName: salesordercapm-auth-key
+              sap.cloud.service: salesordercapm.service
+resources:
+  - name: salesordercapm-db
+    type: com.sap.xs.hdi-container
+    parameters:
+      service: hana
+      service-plan: hdi-shared
+  - name: salesordercapm-html5-repo-host
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: html5-apps-repo
+      service-plan: app-host
+  - name: salesordercapm-html5-runtime
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: html5-apps-repo
+      service-plan: app-runtime
+  - name: salesordercapm-destination-service
+    type: org.cloudfoundry.managed-service
+    parameters:
+      config:
+        HTML5Runtime_enabled: false
+        init_data:
+          instance:
+            destinations:
+              - Authentication: NoAuthentication
+                Name: ui5
+                ProxyType: Internet
+                Type: HTTP
+                URL: https://ui5.sap.com
+            existing_destinations_policy: update
+        version: 1.0.0
+      service: destination
+      service-name: salesordercapm-destination-service
+      service-plan: lite
+    requires:
+      - name: srv-api
+        group: destinations
+        properties:
+          name: srv-api # must be used in xs-app.json as well
+          url: ~{srv-url}
+          forwardAuthToken: true
+parameters:
+  deploy_mode: html5-repo
+  enable-parallel-deployments: true
+build-parameters:
+  before-all:
+    - builder: custom
+      commands:
+        - npm ci
+        - npx cds build --production

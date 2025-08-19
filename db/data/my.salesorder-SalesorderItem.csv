@@ -1,0 +1,6 @@
+ItemID,ProductID,ProductName,Quantity,Price,Salesorder_SalesorderID
+aaaaaaa1-aaaa-aaaa-aaaa-aaaaaaaaaaa1,P100,Laptop Bag,2,50.00,11111111-1111-1111-1111-111111111111
+aaaaaaa2-aaaa-aaaa-aaaa-aaaaaaaaaaa2,P-101,Wireless Mouse,1,25.00,11111111-1111-1111-1111-111111111111
+bbbbbbb1-bbbb-bbbb-bbbb-bbbbbbbbbbb1,P-200,LED Monitor,1,150.00,22222222-2222-2222-2222-222222222222
+bbbbbbb2-bbbb-bbbb-bbbb-bbbbbbbbbbb2,P-201,Keyboard,2,21.00,22222222-2222-2222-2222-222222222222
+ccccccc1-cccc-cccc-cccc-ccccccccccc1,P-300,Office Chair,1,250.00,33333333-3333-3333-3333-333333333333
